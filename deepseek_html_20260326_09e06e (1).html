@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Asistente Pedagógico Emocional | Inglés y Voz</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        /* ========== ESTILOS ========== */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #74ABE2, #5563DE);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .chat-container {
+            width: 100%;
+            max-width: 800px;
+            height: 85vh;
+            background: #f9f9fc;
+            border-radius: 28px;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .chat-header {
+            background: #2c3e66;
+            color: white;
+            padding: 20px 24px;
+            text-align: center;
+            position: relative;
+        }
+        .chat-header h1 { font-size: 1.6rem; }
+        .turn-indicator {
+            background: rgba(255,255,255,0.2);
+            border-radius: 40px;
+            padding: 6px 16px;
+            display: inline-block;
+            margin-top: 10px;
+            font-size: 0.85rem;
+        }
+        .controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 12px;
+        }
+        .controls button {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: 0.2s;
+        }
+        .controls button.active {
+            background: #ffc107;
+            color: #2c3e66;
+        }
+        .video-container {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 160px;
+            height: 120px;
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            z-index: 10;
+            display: none;
+        }
+        .video-container video { width: 100%; height: 100%; object-fit: cover; }
+        .messages-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            background: #f0f2f5;
+        }
+        .message { display: flex; max-width: 85%; animation: fadeIn 0.3s ease; }
+        .message.user { align-self: flex-end; justify-content: flex-end; }
+        .message.assistant { align-self: flex-start; }
+        .bubble {
+            padding: 12px 18px;
+            border-radius: 24px;
+            line-height: 1.45;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            font-size: 0.95rem;
+        }
+        .user .bubble { background: #2c3e66; color: white; border-bottom-right-radius: 6px; }
+        .assistant .bubble { background: white; color: #1e2a3e; border-bottom-left-radius: 6px; }
+        .assistant-name {
+            font-weight: 700;
+            margin-bottom: 5px;
+            font-size: 0.8rem;
+            color: #5563DE;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .assistant-name img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 10px 16px;
+            background: white;
+            border-radius: 24px;
+            width: fit-content;
+        }
+        .typing-indicator span {
+            width: 8px;
+            height: 8px;
+            background: #aaa;
+            border-radius: 50%;
+            display: inline-block;
+            animation: blink 1.4s infinite both;
+        }
+        @keyframes blink { 0%,80%,100%{ opacity:0.3; transform:scale(0.8);} 40%{ opacity:1; transform:scale(1);} }
+        .input-area {
+            background: white;
+            padding: 16px 20px;
+            border-top: 1px solid #ddd;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+        .input-area input {
+            flex: 1;
+            padding: 12px 18px;
+            border: 1px solid #ccc;
+            border-radius: 40px;
+            font-size: 1rem;
+            outline: none;
+        }
+        .input-area button {
+            background: #2c3e66;
+            border: none;
+            color: white;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.2rem;
+        }
+        .input-area button:disabled { background: #b0b7c9; cursor: not-allowed; }
+        .mic-button.listening {
+            background: #ff5722;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse { 0% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.1); opacity: 0.8; } 100% { transform: scale(1); opacity: 1; } }
+        .disclaimer {
+            font-size: 0.7rem;
+            text-align: center;
+            background: #f0f2f5;
+            padding: 6px;
+            color: #5f6c84;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px);} to { opacity: 1; transform: translateY(0);} }
+        .voice-hint {
+            background: #e8f0fe;
+            color: #1a5f8b;
+            border-radius: 20px;
+            padding: 6px 12px;
+            font-size: 0.75rem;
+            margin-bottom: 8px;
+            display: inline-block;
+            cursor: pointer;
+        }
+        .warning {
+            background: #ffebcc;
+            color: #856404;
+            border-left: 4px solid #ffc107;
+            padding: 8px 12px;
+            border-radius: 12px;
+            margin-bottom: 12px;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+<div class="chat-container">
+    <div class="chat-header">
+        <h1><i class="fas fa-brain"></i> Acompañamiento Pedagógico</h1>
+        <div class="turn-indicator" id="turnIndicator"><i class="fas fa-exchange-alt"></i> Turno actual: <span id="nextTurnName">Liseth</span></div>
+        <div class="controls">
+            <button id="voiceToggleBtn" class="active" title="Desactivar lectura en voz alta"><i class="fas fa-volume-up"></i></button>
+            <button id="cameraToggleBtn" title="Activar/desactivar cámara"><i class="fas fa-video"></i></button>
+        </div>
+        <div class="video-container" id="videoContainer"><video id="localVideo" autoplay muted playsinline></video></div>
+    </div>
+    <div class="messages-area" id="messagesArea"></div>
+    <div class="input-area">
+        <input type="text" id="userInput" placeholder="Escribe o presiona el micrófono para hablar..." autocomplete="off">
+        <button id="micBtn" title="Hablar"><i class="fas fa-microphone"></i></button>
+        <button id="sendBtn"><i class="fas fa-paper-plane"></i></button>
+    </div>
+    <div class="disclaimer"><i class="fas fa-info-circle"></i> Asistente pedagógico basado en MCER (A1-B2). La voz está activada; pulsa cualquier parte para escuchar el saludo.</div>
+</div>
+
+<script>
+(function() {
+    // ========== COLA DE VOZ Y DESBLOQUEO ==========
+    let voiceQueue = [];
+    let voiceReady = false;
+    let speechEnabled = true;
+    let recognition = null;
+    let isListening = false;
+    let availableVoices = [];
+    let voicesLoaded = false;
+
+    function unlockVoice() {
+        if (voiceReady) return;
+        voiceReady = true;
+        if (voiceQueue.length > 0) {
+            const queueCopy = [...voiceQueue];
+            voiceQueue = [];
+            queueCopy.forEach(item => speakTextNow(item.text, item.avatar));
+        }
+    }
+
+    function bindUnlockEvents() {
+        const elements = [document.body, userInput, sendBtn, micBtn];
+        elements.forEach(el => {
+            if (el) el.addEventListener('click', unlockVoice, { once: true });
+            if (el) el.addEventListener('touchstart', unlockVoice, { once: true });
+        });
+    }
+
+    function loadVoices() {
+        return new Promise((resolve) => {
+            if (window.speechSynthesis.getVoices().length > 0) {
+                availableVoices = window.speechSynthesis.getVoices();
+                voicesLoaded = true;
+                resolve();
+            } else {
+                window.speechSynthesis.onvoiceschanged = () => {
+                    availableVoices = window.speechSynthesis.getVoices();
+                    voicesLoaded = true;
+                    resolve();
+                };
+            }
+        });
+    }
+    loadVoices();
+
+    function getVoiceForAvatar(avatarName) {
+        if (!voicesLoaded) return null;
+        const spanishVoices = availableVoices.filter(v => v.lang.includes('es'));
+        let candidate = null;
+        if (avatarName === 'Liseth') {
+            const femalePatterns = ['female', 'mujer', 'monica', 'paulina', 'maria', 'sofia', 'es-ES-female', 'google español femenino', 'es-ES-Standard-A', 'es-ES-Standard-B', 'mujer', 'femenino'];
+            candidate = spanishVoices.find(v => femalePatterns.some(p => v.name.toLowerCase().includes(p)));
+            if (!candidate) candidate = availableVoices.find(v => femalePatterns.some(p => v.name.toLowerCase().includes(p)));
+            if (!candidate) candidate = availableVoices.find(v => v.name.toLowerCase().includes('samantha') || v.name.toLowerCase().includes('victoria') || v.name.toLowerCase().includes('karen'));
+        } else if (avatarName === 'Walter') {
+            const malePatterns = ['male', 'hombre', 'jorge', 'diego', 'carlos', 'andres', 'es-ES-male', 'google español masculino', 'es-ES-Standard-C', 'es-ES-Standard-D', 'masculino'];
+            candidate = spanishVoices.find(v => malePatterns.some(p => v.name.toLowerCase().includes(p)));
+            if (!candidate) candidate = availableVoices.find(v => malePatterns.some(p => v.name.toLowerCase().includes(p)));
+            if (!candidate) candidate = availableVoices.find(v => v.name.toLowerCase().includes('alex') || v.name.toLowerCase().includes('david') || v.name.toLowerCase().includes('john'));
+        }
+        if (!candidate && spanishVoices.length) candidate = spanishVoices[0];
+        if (!candidate && availableVoices.length) candidate = availableVoices[0];
+        return candidate;
+    }
+
+    function speakTextNow(text, avatarName) {
+        if (!speechEnabled) return;
+        if (!window.speechSynthesis) return;
+        if (!voicesLoaded) { loadVoices().then(() => speakTextNow(text, avatarName)); return; }
+        window.speechSynthesis.cancel();
+        let cleanText = text.replace(/[*\-_•]/g, ' ').replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
+        const utterance = new SpeechSynthesisUtterance(cleanText);
+        utterance.lang = 'es-ES';
+        utterance.rate = 0.9;
+        utterance.pitch = 1;
+        const selectedVoice = getVoiceForAvatar(avatarName);
+        if (selectedVoice) utterance.voice = selectedVoice;
+        window.speechSynthesis.speak(utterance);
+    }
+
+    async function speakText(text, avatarName) {
+        if (!speechEnabled) return;
+        if (!voiceReady) { voiceQueue.push({ text, avatar: avatarName }); return; }
+        await loadVoices();
+        speakTextNow(text, avatarName);
+    }
+
+    // ========== ELEMENTOS UI ==========
+    const micBtn = document.getElementById('micBtn');
+    const voiceToggleBtn = document.getElementById('voiceToggleBtn');
+    const cameraToggleBtn = document.getElementById('cameraToggleBtn');
+    const videoContainer = document.getElementById('videoContainer');
+    const localVideo = document.getElementById('localVideo');
+    let cameraStream = null;
+
+    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        recognition = new SpeechRecognition();
+        recognition.lang = 'es-ES';
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+        recognition.onstart = () => {
+            isListening = true;
+            micBtn.classList.add('listening');
+            micBtn.innerHTML = '<i class="fas fa-microphone-alt"></i>';
+        };
+        recognition.onend = () => {
+            isListening = false;
+            micBtn.classList.remove('listening');
+            micBtn.innerHTML = '<i class="fas fa-microphone"></i>';
+        };
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            document.getElementById('userInput').value = transcript;
+            handleUserMessage();
+        };
+        recognition.onerror = (event) => {
+            console.error('Error de reconocimiento:', event.error);
+            micBtn.classList.remove('listening');
+            micBtn.innerHTML = '<i class="fas fa-microphone"></i>';
+            let msg = "No te entendí. ";
+            if (event.error === 'not-allowed') msg = "Permiso de micrófono denegado. Actívalo en la configuración del navegador.";
+            else if (event.error === 'network') msg = "Problema de red. Verifica tu conexión.";
+            addMessage(msg, false, "Sistema", "fas fa-robot", "🤖");
+        };
+    } else {
+        micBtn.disabled = true;
+        micBtn.title = "Reconocimiento de voz no soportado en este navegador";
+        addMessage("Tu navegador no soporta reconocimiento de voz. Puedes escribir tus mensajes.", false, "Sistema", "fas fa-robot", "🤖");
+    }
+
+    micBtn.addEventListener('click', () => {
+        unlockVoice();
+        if (!recognition) return;
+        if (isListening) recognition.stop();
+        else recognition.start();
+    });
+
+    voiceToggleBtn.addEventListener('click', () => {
+        unlockVoice();
+        speechEnabled = !speechEnabled;
+        voiceToggleBtn.classList.toggle('active', speechEnabled);
+        voiceToggleBtn.innerHTML = speechEnabled ? '<i class="fas fa-volume-up"></i>' : '<i class="fas fa-volume-mute"></i>';
+        addMessage(speechEnabled ? "He activado la voz. Ahora leeré mis respuestas." : "He desactivado la voz. Puedes volver a activarla cuando quieras.", false, "Sistema", "fas fa-robot", "🤖");
+    });
+
+    cameraToggleBtn.addEventListener('click', async () => {
+        unlockVoice();
+        if (cameraStream) {
+            cameraStream.getTracks().forEach(track => track.stop());
+            cameraStream = null;
+            videoContainer.style.display = 'none';
+            cameraToggleBtn.classList.remove('active');
+            return;
+        }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            cameraStream = stream;
+            localVideo.srcObject = stream;
+            videoContainer.style.display = 'block';
+            cameraToggleBtn.classList.add('active');
+        } catch (err) {
+            console.error("Error al acceder a la cámara:", err);
+            let msg = "No pude acceder a tu cámara. ";
+            if (err.name === 'NotAllowedError') msg += "Por favor, concede permiso en la configuración del navegador.";
+            else if (err.name === 'NotFoundError') msg += "No se encontró ninguna cámara conectada.";
+            else msg += "Verifica que tu cámara esté disponible y que el sitio use HTTPS.";
+            addMessage(msg, false, "Sistema", "fas fa-robot", "🤖");
+        }
+    });
+
+    // ========== CONTEXTO DEL ASISTENTE ==========
+    let currentMenu = "main";
+    let userLevel = null;
+    let userArea = null;
+    let lastEmotion = null;
+    let followUpContext = null;
+    let followUpStep = 0;
+    let emotionalStep = 0;
+    let turnCounter = 0;
+    const personas = [
+        { name: "Liseth", icon: "fas fa-female", emoji: "✨" },
+        { name: "Walter", icon: "fas fa-user-graduate", emoji: "📘" }
+    ];
+    const messagesArea = document.getElementById('messagesArea');
+    const userInput = document.getElementById('userInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const nextTurnSpan = document.getElementById('nextTurnName');
+
+    function updateTurnIndicator() {
+        const nextIdx = turnCounter % 2;
+        nextTurnSpan.innerText = personas[nextIdx].name;
+    }
+
+    function cleanTextForDisplay(text) {
+        return text.replace(/[*\-_•]/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function addMessage(text, isUser, assistantName = null, assistantIcon = null, assistantEmoji = null) {
+        const cleaned = cleanTextForDisplay(text);
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `message ${isUser ? 'user' : 'assistant'}`;
+        const bubbleDiv = document.createElement('div');
+        bubbleDiv.className = 'bubble';
+        if (!isUser) {
+            const nameSpan = document.createElement('div');
+            nameSpan.className = 'assistant-name';
+            let avatarElement;
+            if (assistantName === 'Liseth') {
+                avatarElement = document.createElement('img');
+                avatarElement.src = 'https://randomuser.me/api/portraits/women/68.jpg';
+                avatarElement.alt = 'Liseth';
+            } else if (assistantName === 'Walter') {
+                avatarElement = document.createElement('img');
+                avatarElement.src = 'https://randomuser.me/api/portraits/men/75.jpg';
+                avatarElement.alt = 'Walter';
+            } else {
+                avatarElement = document.createElement('i');
+                avatarElement.className = assistantIcon || (turnCounter % 2 === 0 ? 'fas fa-female' : 'fas fa-user-graduate');
+            }
+            nameSpan.appendChild(avatarElement);
+            const displayName = assistantName || (turnCounter % 2 === 0 ? 'Liseth' : 'Walter');
+            const emoji = assistantEmoji || (turnCounter % 2 === 0 ? '✨' : '📘');
+            nameSpan.appendChild(document.createTextNode(` ${displayName}`));
+            bubbleDiv.appendChild(nameSpan);
+        }
+        bubbleDiv.appendChild(document.createTextNode(cleaned));
+        messageDiv.appendChild(bubbleDiv);
+        messagesArea.appendChild(messageDiv);
+        messagesArea.scrollTop = messagesArea.scrollHeight;
+        if (!isUser && speechEnabled && !assistantName?.includes('Sistema')) {
+            const avatar = assistantName || (turnCounter % 2 === 0 ? 'Liseth' : 'Walter');
+            speakText(cleaned, avatar);
+        }
+    }
+
+    function startConversation() {
+        addMessage("¡Hola! Somos Liseth y Walter, tus compañeros de aprendizaje. Estamos aquí para apoyarte con tus emociones y con tu camino en el inglés, desde nivel principiante hasta intermedio alto.", false, "Liseth y Walter", "fas fa-chalkboard-user");
+        addMessage("Estamos aquí para ayudarte. Para entender mejor tu necesidad, elige de entre las siguientes opciones:\nOpción 1: Aprender inglés\nOpción 2: Apoyo emocional\nOpción 3: Volver al menú principal (en cualquier momento)\n\nEscribe el número de la opción que deseas.", false, "Liseth", "fas fa-female", "✨");
+    }
+
+    function resetConversation() {
+        messagesArea.innerHTML = '';
+        currentMenu = "main";
+        userLevel = null;
+        userArea = null;
+        lastEmotion = null;
+        followUpContext = null;
+        followUpStep = 0;
+        emotionalStep = 0;
+        turnCounter = 0;
+        updateTurnIndicator();
+        startConversation();
+        if (!isSecure && !document.querySelector('.warning')) {
+            const warningDiv = document.createElement('div');
+            warningDiv.className = 'warning';
+            warningDiv.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Atención: La cámara y el micrófono solo funcionan en sitios seguros (HTTPS) o localhost. Publica este asistente en GitHub Pages para usar todas las funciones.';
+            document.querySelector('.messages-area').prepend(warningDiv);
+        }
+    }
+
+    function showTypingIndicator() {
+        const typingDiv = document.createElement('div');
+        typingDiv.className = 'message assistant';
+        typingDiv.id = 'typingIndicator';
+        typingDiv.innerHTML = `<div class="typing-indicator"><span></span><span></span><span></span> escribiendo...</div>`;
+        messagesArea.appendChild(typingDiv);
+        messagesArea.scrollTop = messagesArea.scrollHeight;
+        return typingDiv;
+    }
+    function removeTypingIndicator() {
+        const indicator = document.getElementById('typingIndicator');
+        if (indicator) indicator.remove();
+    }
+
+    // ========== BASE DE CONOCIMIENTO ==========
+    const knowledgeBase = {
+        niveles: {
+            A1: "Nivel A1 (Principiante). Puedes entender y usar expresiones cotidianas muy básicas. Podrás presentarte y preguntar datos personales. Recursos: Duolingo, BBC Learning English, Essential Grammar in Use.",
+            A2: "Nivel A2 (Elemental). Comprendes frases sobre temas familiares como familia, compras o trabajo. Te comunicas en tareas simples. Recursos: British Council Learn English Teens, English File A2.",
+            B1: "Nivel B1 (Intermedio). Entiendes los puntos principales de textos claros sobre temas conocidos. Te desenvuelves en situaciones cotidianas. Recursos: BBC 6 Minute English, Cambridge B1 Preliminary.",
+            B2: "Nivel B2 (Intermedio alto). Comprendes ideas principales de textos complejos e interactúas con fluidez. Recursos: TED Talks, BBC World Service, First Certificate preparation."
+        },
+        areas: {
+            vocabulario: { desc: "Aprender palabras nuevas es como construir los ladrillos del idioma.", tecnicas: ["Tarjetas de memoria con repaso espaciado (Anki, Quizlet).", "Agrupación por temas.", "Aprendizaje en contexto.", "Crear tus propias oraciones.", "Mnemotecnia."] },
+            gramatica: { desc: "La gramática es la estructura que sostiene el idioma.", tecnicas: ["Ejemplos contextualizados.", "Ejercicios de transformación.", "Práctica comunicativa.", "Revisar errores.", "Apps como Grammarly."] },
+            pronunciacion: { desc: "La pronunciación se mejora con escucha atenta y práctica imitativa.", tecnicas: ["Shadowing.", "Pares mínimos.", "Grábate y compárate.", "Alfabeto fonético.", "Cantar canciones."] },
+            lectura: { desc: "Leer en inglés te expone a vocabulario y estructuras en contexto.", tecnicas: ["Lectura extensiva.", "Técnica SQ3R.", "Subrayar y tomar notas.", "Textos graduados.", "Leer en voz alta."] },
+            escucha: { desc: "Escuchar regularmente te acostumbra a los sonidos del inglés.", tecnicas: ["Escucha activa.", "Transcripción.", "Shadowing.", "Varía acentos.", "Subtítulos en inglés."] },
+            habla: { desc: "Hablar requiere práctica constante y perder el miedo a equivocarse.", tecnicas: ["Intercambios (Tandem).", "Grabarte.", "Monólogos breves.", "Role-playing.", "Grupos de conversación."] }
+        },
+        recursosPorNivel: {
+            A1: "Duolingo, BBC Learning English, Essential Grammar in Use.",
+            A2: "British Council Learn English Teens, English File A2.",
+            B1: "BBC 6 Minute English, Cambridge B1 Preliminary.",
+            B2: "TED Talks, BBC World Service, First Certificate preparation."
+        },
+        autoRegulacion: "Para organizar tu estudio: metas SMART, registro diario, evaluación, técnica Pomodoro, retroalimentación.\n\n¿Te gustaría profundizar en alguna? Dime cuál."
+    };
+
+    // ========== FUNCIONES DE PROFUNDIZACIÓN ==========
+    function getTechniqueDeepDive(tech) {
+        const t = tech.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        if (t.includes("role")) return "El role-playing es una técnica donde simulas situaciones reales en inglés. Por ejemplo, puedes practicar una entrevista de trabajo, pedir comida en un restaurante, o hacer una reserva de hotel. Pasos: elige una situación, escribe un diálogo breve, practica con un amigo o contigo mismo, grábate. ¿Quieres ayuda con un guion? Responde 'si'.";
+        if (t.includes("shadow")) return "El shadowing es una técnica de pronunciación donde repites en voz alta inmediatamente después de escuchar un audio nativo, imitando ritmo, entonación y velocidad. Elige un audio corto, escúchalo, repite al tiempo, grábate, compara. ¿Quieres un audio recomendado? Responde 'si'.";
+        if (t.includes("sq3r")) return "SQ3R es una técnica de lectura comprensiva: Survey explorar, Question preguntar, Read leer, Recite recitar, Review revisar. Ideal para textos académicos. ¿Quieres practicar con un texto? Responde 'si'.";
+        if (t.includes("pomodoro")) return "La técnica Pomodoro: 25 minutos de trabajo concentrado, 5 de descanso. Ayuda a mantener la atención. ¿Quieres adaptarla a tu horario? Responde 'si'.";
+        if (t.includes("smart")) return "Las metas SMART son específicas, medibles, alcanzables, relevantes y con tiempo definido. Ejemplo: 'aprender 30 palabras en dos semanas'. ¿Quieres formular una? Responde 'si'.";
+        return null;
+    }
+    function getResourceDeepDive(res, step) {
+        const r = res.toLowerCase();
+        if (r === "anki") {
+            if (step===0) return "Anki: tarjetas con repaso espaciado. Descarga gratis, crea mazos o usa públicos. ¿Recomiendo mazo? Responde 'si'.";
+            if (step===1) return "Busca 'English vocabulary A2/B1'. Puedes ajustar palabras nuevas por día. ¿Más detalles? Responde 'si'.";
+            return "Añade imágenes o ejemplos. ¿Necesitas ayuda con algún ajuste? Responde 'si'.";
+        }
+        if (r === "quizlet") {
+            if (step===0) return "Quizlet: crea conjuntos, practica con juegos. ¿Ayudo a crear tu primer conjunto? Responde 'si'.";
+            if (step===1) return "Título, palabras en inglés a la izquierda, traducción derecha. Guarda. ¿Lista de palabras? Responde 'si'.";
+            if (step===2) return "Prueba con threat, vulnerability, encryption, firewall, malware. ¿Creo el conjunto? Responde 'si'.";
+            return "Genial. Añade más después. ¿Más ayuda?";
+        }
+        if (r === "grammarly") {
+            if (step===0) return "Grammarly: extensión para corregir ortografía y gramática. ¿Consejos? Responde 'si'.";
+            return "Además de errores, da sugerencias de tono. ¿Algo más? Responde 'si'.";
+        }
+        if (r === "tandem") {
+            if (step===0) return "Tandem: intercambio de idiomas. Completa perfil, busca compañeros. ¿Frases para empezar? Responde 'si'.";
+            return "Frases: 'Hi! I'm learning English...' ¿Más ejemplos? Responde 'si'.";
+        }
+        if (r === "youglish") {
+            if (step===0) return "YouGlish: busca palabra, escucha nativos, repite. ¿Cómo usarlo? Responde 'si'.";
+            return "Escribe palabra, elige acento, repite la frase. ¿Palabras para empezar? Responde 'si'.";
+        }
+        return null;
+    }
+
+    // ========== EMOCIONES CON TONO CÁLIDO ==========
+    const emotionalResponses = {
+        ansiedad: {
+            base: "Gracias por compartir cómo te sientes. Entiendo que la ansiedad puede aparecer cuando enfrentamos retos importantes. ¿Te gustaría aprender una técnica de respiración para calmarte? Responde 'si'.",
+            paso1: "Perfecto, vamos a hacer la respiración cuadrada juntos. Siéntate cómodamente. Inhala por la nariz contando 1, 2, 3, 4. Mantén el aire 1, 2, 3, 4. Exhala por la boca 1, 2, 3, 4. Mantén vacío 1, 2, 3, 4. Repite dos veces más. ¿Cómo te sientes ahora? Si quieres más estrategias, escribe 'más'.",
+            mas: "Además de la respiración, te sugiero escribir tus preocupaciones en un papel antes de estudiar. También ayuda dividir las tareas grandes en pasos muy pequeños. ¿Quieres que te ayude con eso? Responde 'si'."
+        },
+        tristeza: {
+            base: "Gracias por confiar en nosotros. La tristeza es una emoción válida y es importante permitirnos sentir. ¿Te gustaría hacer una pequeña actividad para levantar el ánimo? Responde 'si'.",
+            paso1: "Qué bien. Escribe tres cosas que salieron bien esta semana, por pequeñas que sean. Luego, elige una tarea muy sencilla para hoy, como organizar tu escritorio. Cuando termines, tómalo como un logro. ¿Te animas? Si quieres más ideas, escribe 'más'.",
+            mas: "Si la tristeza persiste, hablar con un amigo o dar un paseo breve puede ayudar. También aplicaciones como Calm ofrecen ejercicios de bienestar. ¿Quieres que te recomiende alguna? Responde 'si'."
+        },
+        frustracion: {
+            base: "Gracias por contarme. La frustración es una señal de que algo no fluye como esperabas, y es parte del aprendizaje. ¿Te gustaría hacer una pausa activa para despejar la mente? Responde 'si'.",
+            paso1: "Hagámoslo juntos. Ponte de pie, separa los pies. Sube los brazos hacia arriba mientras inhalas, bájalos mientras exhalas. Gira suavemente el cuello y los hombros. Camina dos minutos respirando profundo. ¿Te sientes más despejado? Si quieres más estrategias, escribe 'más'.",
+            mas: "Después de la pausa, intenta dividir la tarea que te frustra en pasos muy pequeños. Pregúntate: ¿qué puedo hacer ahora? Concéntrate solo en eso. ¿Quieres que te ayude a identificar esos pasos? Responde 'si'."
+        },
+        alegria: {
+            base: "¡Qué bonito que te sientas así! Gracias por compartir esa energía. Es un gran impulso para aprender. ¿Te gustaría aprovecharla para hacer algo divertido en inglés? Responde 'si'.",
+            paso1: "Genial. ¿Qué tal si escuchas una canción que te guste en inglés y cantas la letra? O mira un video corto sobre un tema que te apasione. También puedes compartir tu entusiasmo con alguien. ¿Quieres más ideas? Escribe 'más'.",
+            mas: "Para mantener la motivación, establece metas pequeñas y celébralas cuando las cumplas. Varía las actividades para que no se vuelva monótono. ¿Quieres que te ayude a planificar una actividad? Responde 'si'."
+        },
+        calma: {
+            base: "Me alegra que estés en calma. Es el estado ideal para aprender y para conectar con uno mismo. ¿Te gustaría hacer un ejercicio breve de atención plena para mantenerla? Responde 'si'.",
+            paso1: "Excelente. Siéntate con la espalda recta, pies en el suelo. Cierra los ojos. Lleva tu atención a la respiración, sin cambiarla. Si tu mente divaga, vuelve suavemente a la respiración. Permanece así unos minutos. ¿Cómo te sientes? Si quieres más formas de cultivar la calma, escribe 'más'.",
+            mas: "Puedes combinar el mindfulness con la técnica Pomodoro: 25 minutos de estudio, 5 minutos de respiración consciente. Eso mantiene la calma y la concentración. ¿Quieres que te explique cómo aplicarlo? Responde 'si'."
+        }
+    };
+    function getEmotionalStep3(emotion) {
+        if (emotion === "ansiedad") return "Claro, para dividir tareas: identifica la tarea grande como preparar presentación y escríbela en pasos pequeños. Por ejemplo: 1. Investigar, 2. Escribir ideas, 3. Crear diapositivas, etc. ¿Te ayudo con alguna tarea concreta?";
+        if (emotion === "frustracion") return "Para dividir la tarea que te frustra, pregúntate: ¿cuál es el primer paso más pequeño que puedo dar ahora? Por ejemplo, leer la consigna o abrir un documento. ¿Te parece?";
+        if (emotion === "tristeza") return "Una pequeña tarea puede ser organizar tu espacio o escribir una lista de pendientes. Elige algo que te lleve 5 minutos. ¿Qué tal si intentas eso ahora?";
+        if (emotion === "alegria") return "Genial. Una actividad que puedes hacer es crear una lista de metas pequeñas para la semana y celebrar cuando las cumplas. ¿Quieres que te ayude a hacerla?";
+        if (emotion === "calma") return "La combinación de mindfulness con Pomodoro es: 25 minutos de estudio, luego 5 minutos de respiración consciente. Repite 4 veces. Así mantienes la calma. ¿Te gustaría probarlo ahora?";
+        return "Claro, dime qué tarea te preocupa y la dividimos juntos.";
+    }
+
+    function showEnglishIntro() {
+        return "Me alegra mucho que quieras mejorar tu inglés. Para poder orientarte mejor, necesito que me indiques tu nivel actual. Los niveles del Marco Común Europeo son: A1 Principiante, A2 Elemental, B1 Intermedio, B2 Intermedio alto. ¿Cuál es tu nivel? Puedes escribir A1, A2, B1 o B2. Gracias.";
+    }
+    function askForArea() {
+        return "Gracias por tu respuesta. Ahora, para que pueda ayudarte de forma más precisa, dime qué área te gustaría mejorar. Puedes elegir entre vocabulario, gramática, pronunciación, lectura, escucha o habla. Escribe el nombre del área que te interesa. Espero poder orientarte bien.";
+    }
+    function showOptionsAfterArea() {
+        return "Perfecto. Ahora que sé tu nivel " + userLevel + " y que quieres mejorar " + userArea + ", tengo varias opciones para ti: 1D para Técnicas de estudio, 1E para Recursos y bibliografía, 1F para Estrategias de aprendizaje autorregulado. Escribe el código 1D, 1E o 1F, o si quieres más detalles sobre algún recurso o técnica en concreto, escríbeme su nombre, por ejemplo Anki, Quizlet, role playing, shadowing, SQ3R, Pomodoro. También puedes escribir 3 para volver al menú principal. Estoy aquí para lo que necesites.";
+    }
+
+    // ========== PROCESAMIENTO PRINCIPAL ==========
+    async function processInput(input) {
+        const upper = input.toUpperCase().trim();
+        const lower = input.toLowerCase().trim();
+
+        if (upper === "3") { resetConversation(); return null; }
+
+        if (currentMenu === "emotional" && lastEmotion) {
+            const ed = emotionalResponses[lastEmotion];
+            if (!ed) { lastEmotion=null; emotionalStep=0; return "Gracias por compartir. No tengo una técnica específica para esa emoción, pero podemos explorar otras opciones. ¿Quieres probar otra? Escribe 2A-2E."; }
+            if (lower==="si"||lower==="sí"||lower==="claro"||lower==="adelante") {
+                if (emotionalStep===0) { emotionalStep=1; return ed.paso1; }
+                if (emotionalStep===1) { emotionalStep=2; return ed.mas; }
+                if (emotionalStep===2) { emotionalStep=3; return getEmotionalStep3(lastEmotion); }
+                emotionalStep=0; lastEmotion=null; return "¿Te ha sido útil? Si quieres explorar otra emoción, escribe 2A-2E o 3 para volver al inicio. Estoy aquí para acompañarte.";
+            }
+            if (lower==="más") {
+                if (emotionalStep===1) { emotionalStep=2; return ed.mas; }
+                if (emotionalStep===2) return ed.mas + " ¿Necesitas más detalles? Responde 'si' para seguir.";
+                return ed.paso1;
+            }
+            if (lower==="no") { emotionalStep=0; lastEmotion=null; return "Entendido. Puedes usar estas técnicas cuando lo necesites. ¿Quieres explorar otra emoción? Escribe 2A-2E o 3 para volver."; }
+        }
+
+        if (currentMenu === "main") {
+            if (upper==="1") {
+                currentMenu = "english";
+                return showEnglishIntro();
+            }
+            if (upper==="2") {
+                currentMenu = "emotional";
+                return "Gracias por confiar en nosotros. ¿Cómo te sientes hoy? Elige la opción que más se acerque a tu estado de ánimo: 2A Ansiedad o Estrés, 2B Tristeza o Desánimo, 2C Frustración o Enojo, 2D Alegría o Motivación, 2E Calma o Concentración, 2F Volver al menú principal. Escribe el código o descríbeme con tus palabras cómo te sientes. También puedes escribir 3 para reiniciar.";
+            }
+            return "Opción no válida. Por favor, elige 1 para inglés, 2 para emociones o 3 para reiniciar. Estoy aquí para ayudarte.";
+        }
+
+        if (currentMenu === "emotional") {
+            if (upper==="2A") { lastEmotion="ansiedad"; emotionalStep=0; return emotionalResponses.ansiedad.base; }
+            if (upper==="2B") { lastEmotion="tristeza"; emotionalStep=0; return emotionalResponses.tristeza.base; }
+            if (upper==="2C") { lastEmotion="frustracion"; emotionalStep=0; return emotionalResponses.frustracion.base; }
+            if (upper==="2D") { lastEmotion="alegria"; emotionalStep=0; return emotionalResponses.alegria.base; }
+            if (upper==="2E") { lastEmotion="calma"; emotionalStep=0; return emotionalResponses.calma.base; }
+            if (upper==="2F") { currentMenu="main"; return "Volviendo al menú principal. Espero que estés bien. Si necesitas algo más, aquí estaremos."; }
+            const emoMap = {ansiedad:"ansiedad",tristeza:"tristeza",frustracion:"frustracion",alegria:"alegria",calma:"calma"};
+            const norm = lower.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            for (let [k,v] of Object.entries(emoMap)) if (norm.includes(k)) { lastEmotion=v; emotionalStep=0; return emotionalResponses[v].base; }
+            return "No entendí bien. Puedes escribir el código 2A, 2B, 2C, 2D, 2E o describir cómo te sientes, por ejemplo ansiedad, tristeza, frustración, alegría, calma. Estoy aquí para escucharte.";
+        }
+
+        if (currentMenu === "english") {
+            if (!userLevel) {
+                if (upper.match(/^(A1|A2|B1|B2)$/)) { userLevel=upper; return askForArea(); }
+                return "Para ayudarte, necesito saber tu nivel. Por favor, escribe A1, A2, B1 o B2. Gracias.";
+            }
+            if (!userArea) {
+                const areaMap = {vocabulario:"vocabulario",gramática:"gramatica",gramatica:"gramatica",pronunciación:"pronunciacion",pronunciacion:"pronunciacion",lectura:"lectura",escucha:"escucha",habla:"habla"};
+                const norm = lower.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+                if (areaMap[norm]) { userArea=areaMap[norm]; return showOptionsAfterArea(); }
+                return "Por favor, escribe el área que quieres mejorar: vocabulario, gramática, pronunciación, lectura, escucha o habla. Con gusto te ayudaré.";
+            }
+            if (upper==="1D") {
+                const areaData = knowledgeBase.areas[userArea];
+                if (!areaData) return "Área no reconocida. ¿Quieres probar otra?";
+                let txt = "Te comparto algunas técnicas para mejorar " + userArea + " (nivel " + userLevel + "): " + areaData.desc + " " + areaData.tecnicas.join(". ") + " Si quieres más información sobre alguna técnica como role playing, shadowing, SQ3R, Pomodoro o metas SMART, o sobre algún recurso como Anki, Quizlet, escríbeme su nombre y te amplío. Espero que te sean útiles.";
+                return txt;
+            }
+            if (upper==="1E") return knowledgeBase.recursosPorNivel[userLevel] + " ¿Quieres que te detalle algún recurso en particular? Escríbeme su nombre y te cuento más. Estoy aquí para ayudarte.";
+            if (upper==="1F") return knowledgeBase.autoRegulacion;
+
+            const techs = ["role-playing","roleplaying","shadowing","sq3r","pomodoro","metas smart","smart"];
+            for (let t of techs) if (lower.includes(t)) { followUpContext="tec_"+t; followUpStep=0; return getTechniqueDeepDive(t); }
+            const ress = ["anki","quizlet","grammarly","tandem","youglish"];
+            for (let r of ress) if (lower.includes(r)) { followUpContext=r; followUpStep=0; return getResourceDeepDive(r,0); }
+            return "No entendí esa opción. Puedes usar los códigos 1D, 1E, 1F, o preguntarme por recursos específicos como Anki, Quizlet, Grammarly, o por técnicas como role playing, shadowing, SQ3R, Pomodoro o Metas SMART. ¿Qué prefieres?";
+        }
+
+        if (currentMenu==="english" && followUpContext) {
+            if (lower==="si"||lower==="sí"||lower==="claro"||lower==="adelante") {
+                let resp=null;
+                if (followUpContext.startsWith("tec_")) resp = getTechniqueDeepDive(followUpContext.substring(4));
+                else resp = getResourceDeepDive(followUpContext, followUpStep);
+                if (resp) { followUpStep++; return resp; }
+                followUpContext=null; followUpStep=0;
+                return "No tengo más información sobre eso. ¿Quieres probar otra cosa? Estoy aquí para ayudarte.";
+            }
+            if (lower==="no") { followUpContext=null; followUpStep=0; return "Entendido. Puedes seguir con 1D, 1E, 1F o preguntarme por otro tema. ¿Qué te gustaría explorar?"; }
+        }
+        return "Elige 1 para inglés, 2 para emociones o 3 para reiniciar. Estoy aquí para acompañarte.";
+    }
+
+    async function handleUserMessage() {
+        const userText = userInput.value.trim();
+        if (userText === "") return;
+
+        sendBtn.disabled = true;
+        micBtn.disabled = true;
+        userInput.disabled = true;
+
+        try {
+            addMessage(userText, true);
+            userInput.value = "";
+
+            const currentPersonaIdx = turnCounter % 2;
+            const currentPersona = personas[currentPersonaIdx];
+
+            const typing = showTypingIndicator();
+            await new Promise(resolve => setTimeout(resolve, 800));
+            removeTypingIndicator();
+
+            const assistantReply = await processInput(userText);
+            if (assistantReply) {
+                addMessage(assistantReply, false, currentPersona.name, currentPersona.icon, currentPersona.emoji);
+            }
+
+            turnCounter++;
+            updateTurnIndicator();
+        } catch (error) {
+            console.error(error);
+            addMessage("Lo siento, ocurrió un error. Por favor intenta de nuevo.", false, "Sistema", "fas fa-robot", "🤖");
+        } finally {
+            sendBtn.disabled = false;
+            micBtn.disabled = false;
+            userInput.disabled = false;
+            userInput.focus();
+        }
+    }
+
+    sendBtn.addEventListener('click', () => {
+        unlockVoice();
+        handleUserMessage();
+    });
+    userInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter' && !sendBtn.disabled) {
+            e.preventDefault();
+            unlockVoice();
+            handleUserMessage();
+        }
+    });
+
+    bindUnlockEvents();
+
+    setTimeout(() => {
+        const hint = document.createElement('div');
+        hint.className = 'voice-hint';
+        hint.innerHTML = '🔊 Haz clic aquí para activar la voz y escuchar el saludo.';
+        hint.style.cursor = 'pointer';
+        hint.onclick = () => unlockVoice();
+        const firstMsg = document.querySelector('.message.assistant');
+        if (firstMsg) firstMsg.after(hint);
+        else messagesArea.prepend(hint);
+    }, 500);
+
+    resetConversation();
+    updateTurnIndicator();
+    userInput.focus();
+})();
+</script>
+</body>
+</html>
